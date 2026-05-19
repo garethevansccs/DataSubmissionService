@@ -3,8 +3,16 @@
 # the runtime image. This results in a smaller image with fewer attack vectors
 # It also improves build times by caching the base stage.
 
+ARG BASE_IMAGE=3.4.8-alpine
+#4.0.4-alpine
+
 # Base stage
-FROM ruby:3.4.8-alpine AS base
+FROM ruby:$BASE_IMAGE AS base
+
+ARG YARN_VERSION
+ENV PYTHON_VERSION=3.8.12
+ARG INSTALL_PATH
+
 RUN apk add build-base curl git yaml-dev libc-utils libpq-dev nodejs tzdata && rm -rf /var/cache/apk/*
 
 # Set locale and timezone
@@ -12,8 +20,7 @@ RUN echo "Europe/London" > /etc/timezone
 RUN echo 'export LC_ALL=en_GB.UTF-8' >> /etc/profile.d/locale.sh && \
   sed -i 's|LANG=C.UTF-8|LANG=en_GB.UTF-8|' /etc/profile.d/locale.sh
 
-RUN YARN_VERSION=1.9.4 \
-  set -ex \
+RUN set -ex \
   && curl -fSLO --compressed "https://yarnpkg.com/downloads/$YARN_VERSION/yarn-v$YARN_VERSION.tar.gz" \
   && mkdir -p /opt/yarn \
   && tar -xzf yarn-v$YARN_VERSION.tar.gz -C /opt/yarn --strip-components=1 \
@@ -21,7 +28,7 @@ RUN YARN_VERSION=1.9.4 \
   && ln -s /opt/yarn/bin/yarn /usr/local/bin/yarnpkg \
   && rm yarn-v$YARN_VERSION.tar.gz
 
-ENV INSTALL_PATH /srv/dss
+ENV INSTALL_PATH=/srv/dss
 RUN mkdir -p $INSTALL_PATH
 
 WORKDIR $INSTALL_PATH
@@ -52,8 +59,8 @@ COPY . $INSTALL_PATH
 RUN bundle exec rake AWS_ACCESS_KEY_ID=dummy AWS_SECRET_ACCESS_KEY=dummy AWS_S3_REGION=dummy AWS_S3_BUCKET=dummy SECRET_KEY_BASE=dummy DATABASE_URL=postgresql:does_not_exist --quiet assets:precompile
 
 # Runtime stage
-FROM ruby:3.4.8-alpine
-ENV INSTALL_PATH /srv/dss
+FROM ruby:$BASE_IMAGE
+ENV INSTALL_PATH=/srv/dss
 RUN mkdir -p $INSTALL_PATH
 
 WORKDIR $INSTALL_PATH
